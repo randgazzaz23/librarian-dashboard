@@ -1,28 +1,46 @@
-const CACHE_NAME = 'libranet-v2';
-const ASSETS_TO_CACHE = [
-  "./",
-  "./index.html",
-  "./add-librarian.html",
-  "./assets/placeholder.png",
-  "./css/styles.css",
-  "./js/dashboard.js",
-  "./js/add-librarian-js.js",
-  "./icons/book-open-192.png",
-  "./icons/book-open-512.png",
-  "https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css",
-  "https://cdn.jsdelivr.net/npm/chart.js"
+const CACHE_NAME = 'libranet-v4';
+const ASSETS = [
+  './',
+  './index.html',
+  './add-librarian.html',
+  './styles.css',
+  './dashboard.js',
+  './add-librarian-js.js',
+  './book-open-192.png',
+  './book-open-512.png',
+  './placeholder.png'
 ];
 
 self.addEventListener('install', (event) => {
+  self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(ASSETS_TO_CACHE))
+    caches.open(CACHE_NAME).then((cache) =>
+      Promise.all(
+        ASSETS.map((url) =>
+          cache.add(url).catch((err) => console.warn('Not cached:', url, err))
+        )
+      )
+    )
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+    ).then(() => self.clients.claim())
   );
 });
 
 self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET') return;
   event.respondWith(
-    caches.match(event.request)
-      .then((response) => response || fetch(event.request))
+    fetch(event.request)
+      .then((response) => {
+        const copy = response.clone();
+        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+        return response;
+      })
+      .catch(() => caches.match(event.request))
   );
 });
